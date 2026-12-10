@@ -1,0 +1,135 @@
+{
+  "name": "ExamBooking",
+  "type": "object",
+  "properties": {
+    "owner_user_id": {
+      "type": "string"
+    },
+    "subscription_id": {
+      "type": "string"
+    },
+    "ward_name": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term",
+        "bece-mock",
+        "wassce-mock"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "pink"
+      ]
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": [
+        "medium",
+        "standard",
+        "higher"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    "scheduled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "duration_minutes": {
+      "type": "number"
+    },
+    "guardian_email": {
+      "type": "string"
+    },
+    "guardian_phone": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "started",
+        "completed",
+        "cancelled",
+        "missed"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green",
+        "red",
+        "gray"
+      ]
+    },
+    "paper_id": {
+      "type": "string"
+    },
+    "reminder_sent": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ward_name",
+    "subject",
+    "scheduled_at",
+    "duration_minutes"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

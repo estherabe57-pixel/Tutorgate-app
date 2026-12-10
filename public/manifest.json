@@ -1,0 +1,35 @@
+{
+  "name": "TutorGate — Tutors, Exams & Resources",
+  "short_name": "TutorGate",
+  "description": "Find verified home tutors across Ghana, take NaCCA-aligned Test My Ward exam papers, and study curriculum resources.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0A3D73",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "https://media.base44.com/images/public/6af202025e65e7c4c774a5a1/d9b67b443_generated_image.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://media.base44.com/images/public/6af202025e65e7c4c774a5a1/d9b67b443_generated_image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://media.base44.com/images/public/6af202025e65e7c4c774a5a1/d9b67b443_generated_image.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

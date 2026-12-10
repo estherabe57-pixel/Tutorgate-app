@@ -1,0 +1,75 @@
+{
+  "name": "TermExamSession",
+  "type": "object",
+  "properties": {
+    "academic_year": {
+      "type": "string",
+      "description": "Ghana school year, e.g. 2026/2027"
+    },
+    "term": {
+      "type": "number"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "opens_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "closes_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "note": {
+      "type": "string"
+    },
+    "published": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "academic_year",
+    "term",
+    "exam_type",
+    "opens_date",
+    "closes_date"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.published": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "name": "FamilyProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "FAM-GH-XXXXX family ID"
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only in private chat"
+    },
+    "wards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Ward's name, only the family sees it"
+          },
+          "level": {
+            "type": "string"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days_per_week": {
+            "type": "number"
+          },
+          "preferred_days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "budget_min": {
+      "type": "number"
+    },
+    "budget_max": {
+      "type": "number"
+    },
+    "budget_unit": {
+      "type": "string",
+      "enum": [
+        "per_month",
+        "per_week",
+        "per_session"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string",
+      "description": "Neighbourhood-Region, e.g. Lamashegu-Northern"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

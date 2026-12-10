@@ -1,0 +1,130 @@
+{
+  "name": "SchoolProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "SCH-GH-XXXXX school ID"
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "school_name": {
+      "type": "string",
+      "description": "Real school name, shown only in private chat"
+    },
+    "school_type": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "jhs",
+        "shs",
+        "technical",
+        "vocational",
+        "mixed"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "pink",
+        "gray"
+      ]
+    },
+    "levels_offered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "programmes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "school_name",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

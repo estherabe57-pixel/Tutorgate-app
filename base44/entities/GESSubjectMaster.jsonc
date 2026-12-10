@@ -1,0 +1,82 @@
+{
+  "name": "GESSubjectMaster",
+  "type": "object",
+  "properties": {
+    "subject_slug": {
+      "type": "string",
+      "description": "Subject slug matching catalog SUBJECTS, e.g. mathematics"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "level_bands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "primary, jhs, shs bands where the subject is offered"
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Specific GES levels, e.g. Basic 1..Basic 6, SHS 1..SHS 3"
+    },
+    "curricula": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "sbc, ccp, shs-core, shs-elective"
+    },
+    "is_core": {
+      "type": "boolean",
+      "description": "True when the subject is a core subject at its basic/jhs band"
+    },
+    "exam_types_offered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "midterm, end-of-term, bece-mock, wassce-mock"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retired"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "subject_slug",
+    "subject_name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

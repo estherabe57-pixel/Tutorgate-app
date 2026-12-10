@@ -1,0 +1,127 @@
+{
+  "name": "Resource",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "nacca",
+        "curriculum",
+        "avenue"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple"
+      ],
+      "description": "nacca = official NaCCA reference, curriculum = SBC teaching/learning pack, avenue = subject study avenue pack"
+    },
+    "level_band": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "jhs",
+        "shs"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "subject": {
+      "type": "string"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "term": {
+      "type": "number"
+    },
+    "summary": {
+      "type": "string",
+      "description": "One or two lines shown on the resource card"
+    },
+    "body": {
+      "type": "string",
+      "description": "The resource content: key ideas, indicators covered, how to use it"
+    },
+    "key_points": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "indicator_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "source_name": {
+      "type": "string"
+    },
+    "source_url": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "published": {
+      "type": "boolean",
+      "default": true
+    },
+    "download_count": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "title",
+    "kind",
+    "summary"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.published": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

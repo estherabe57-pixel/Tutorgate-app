@@ -1,0 +1,103 @@
+{
+  "country_code": "NG",
+  "curriculum_code": "nerdc",
+  "grade_code": "P5",
+  "subject_slug": "mathematics",
+  "version": "2024-pilot-draft",
+  "source_document": "NERDC Primary 5 Mathematics curriculum (draft pending official supply)",
+  "source_url": "https://nerdc.gov.ng",
+  "strands": [
+    {
+      "code": "NUM",
+      "name": "Numbers and Numeration",
+      "sub_strands": [
+        {
+          "code": "WN",
+          "name": "Whole Numbers",
+          "topics": [
+            {
+              "code": "PV",
+              "name": "Place value",
+              "description": "DRAFT — placeholder topic pending official NERDC wording",
+              "content_standards": [
+                {
+                  "code": "P5.1",
+                  "description": "DRAFT content standard — review against official NERDC Primary 5 document",
+                  "indicators": [
+                    {
+                      "code": "P5.1.1",
+                      "description": "DRAFT indicator — identify the place value of digits in whole numbers up to 1,000,000 (pending official NERDC wording)",
+                      "cognitive_level": "understand",
+                      "difficulty": 2,
+                      "status": "draft",
+                      "review_note": "Replace with official indicator text before publishing"
+                    },
+                    {
+                      "code": "P5.1.2",
+                      "description": "DRAFT indicator — write whole numbers up to 1,000,000 in figures and words (pending official NERDC wording)",
+                      "cognitive_level": "apply",
+                      "difficulty": 3,
+                      "status": "draft"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "code": "FRA",
+              "name": "Fractions",
+              "description": "DRAFT — placeholder topic pending official NERDC wording",
+              "content_standards": [
+                {
+                  "code": "P5.2",
+                  "description": "DRAFT content standard — review against official NERDC Primary 5 document",
+                  "indicators": [
+                    {
+                      "code": "P5.2.1",
+                      "description": "DRAFT indicator — add and subtract fractions with the same denominator (pending official NERDC wording)",
+                      "cognitive_level": "apply",
+                      "difficulty": 4,
+                      "status": "draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "MEAS",
+      "name": "Measurement",
+      "sub_strands": [
+        {
+          "code": "LEN",
+          "name": "Length",
+          "topics": [
+            {
+              "code": "CONV",
+              "name": "Converting units of length",
+              "description": "DRAFT — placeholder topic pending official NERDC wording",
+              "content_standards": [
+                {
+                  "code": "P5.3",
+                  "description": "DRAFT content standard — review against official NERDC Primary 5 document",
+                  "indicators": [
+                    {
+                      "code": "P5.3.1",
+                      "description": "DRAFT indicator — convert between metres and centimetres (pending official NERDC wording)",
+                      "cognitive_level": "apply",
+                      "difficulty": 3,
+                      "status": "draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

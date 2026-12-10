@@ -1,0 +1,83 @@
+{
+  "name": "Conversation",
+  "type": "object",
+  "properties": {
+    "tutor_profile_id": {
+      "type": "string"
+    },
+    "tutor_user_id": {
+      "type": "string"
+    },
+    "tutor_public_id": {
+      "type": "string"
+    },
+    "tutor_name": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "hirer_type": {
+      "type": "string",
+      "enum": [
+        "parent",
+        "ward",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "hirer_name": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_message": {
+      "type": "string"
+    },
+    "last_message_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tutor_profile_id",
+    "participants"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.participants": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "data.participants": {
+        "$in": [
+          "{{user.id}}"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

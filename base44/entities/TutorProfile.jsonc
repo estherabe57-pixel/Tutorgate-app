@@ -1,0 +1,349 @@
+{
+  "name": "TutorProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "TUG-XXXXX tutor ID"
+    },
+    "track": {
+      "type": "string",
+      "enum": [
+        "professional",
+        "non_professional"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "major_subject": {
+      "type": "string"
+    },
+    "major_subject_name": {
+      "type": "string"
+    },
+    "minor_subject": {
+      "type": "string"
+    },
+    "minor_subject_name": {
+      "type": "string"
+    },
+    "subject_offers": {
+      "type": "array",
+      "description": "Per-subject offers (subject, level, days, session length, salary range)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "days_per_week": {
+            "type": "number"
+          },
+          "session_minutes": {
+            "type": "number"
+          },
+          "salary_min": {
+            "type": "number"
+          },
+          "salary_max": {
+            "type": "number"
+          },
+          "salary_unit": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_school": {
+      "type": "string"
+    },
+    "current_school": {
+      "type": "string"
+    },
+    "education_programme": {
+      "type": "string"
+    },
+    "licence_number": {
+      "type": "string",
+      "description": "Typed NTC licence number for professional teachers"
+    },
+    "school_document_reference": {
+      "type": "string",
+      "description": "Typed current school document number/reference for specialist teachers"
+    },
+    "referees": {
+      "type": "array",
+      "description": "Two referee endorsements for specialist teachers",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "endorsement": {
+            "type": "string"
+          },
+          "signature_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "stamp": {
+            "type": "boolean",
+            "description": "Whether an official stamp is present"
+          },
+          "document": {
+            "type": "string",
+            "description": "Private file uri of the referee document"
+          }
+        }
+      }
+    },
+    "ntc_document": {
+      "type": "string",
+      "description": "Private file uri of the NTC card or licence image (legacy)"
+    },
+    "appointment_letter_document": {
+      "type": "string",
+      "description": "Private file uri of the appointment letter (legacy)"
+    },
+    "promotion_letter_document": {
+      "type": "string",
+      "description": "Private file uri of the promotion letter (legacy)"
+    },
+    "student_id_document": {
+      "type": "string",
+      "description": "Private file uri of the student ID (legacy)"
+    },
+    "school_certificate_document": {
+      "type": "string",
+      "description": "Private file uri of the certificate of last school (legacy)"
+    },
+    "school_reference_document": {
+      "type": "string",
+      "description": "Private file uri of the current school document / reference letter for specialist teachers"
+    },
+    "verification_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "stage1_verified",
+        "fully_verified",
+        "rejected",
+        "expired",
+        "suspended"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green",
+        "red",
+        "gray",
+        "yellow"
+      ],
+      "default": "pending",
+      "description": "Two-stage verification state. Never show a status that was not earned."
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verified_by_id": {
+      "type": "string",
+      "description": "Admin who last verified this tutor"
+    },
+    "verification_note": {
+      "type": "string",
+      "description": "Admin review note"
+    },
+    "years_experience": {
+      "type": "number"
+    },
+    "rate_per_hour": {
+      "type": "number"
+    },
+    "salary_min": {
+      "type": "number",
+      "description": "Expected pay guide minimum (whole cedis)"
+    },
+    "salary_max": {
+      "type": "number",
+      "description": "Expected pay guide maximum (whole cedis)"
+    },
+    "salary_unit": {
+      "type": "string",
+      "enum": [
+        "per_month",
+        "per_week",
+        "per_session"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "session_minutes": {
+      "type": "number"
+    },
+    "days_per_week": {
+      "type": "number"
+    },
+    "available_days": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "area": {
+      "type": "string",
+      "description": "Neighbourhood name (kept for back-compat with search)"
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string",
+      "description": "Neighbourhood-Region, e.g. Lamashegu-Northern"
+    },
+    "bio": {
+      "type": "string"
+    },
+    "learning_image": {
+      "type": "string"
+    },
+    "click_count": {
+      "type": "number"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only inside chat"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "notify_channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "sms"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "subscription_status": {
+      "type": "string",
+      "enum": [
+        "trial",
+        "active",
+        "expired"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ]
+    },
+    "trial_ends_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "subscription_ends_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended",
+        "banned"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "major_subject",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

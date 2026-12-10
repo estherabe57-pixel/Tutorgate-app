@@ -1,0 +1,43 @@
+{
+  "name": "Neighbourhood",
+  "type": "object",
+  "properties": {
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "description": "Neighbourhood or well-known area"
+    },
+    "slug": {
+      "type": "string",
+      "description": "region-district-name slug, used for dedupe"
+    }
+  },
+  "required": [
+    "region",
+    "district",
+    "name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

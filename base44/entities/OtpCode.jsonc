@@ -1,0 +1,53 @@
+{
+  "name": "OtpCode",
+  "type": "object",
+  "properties": {
+    "phone": {
+      "type": "string",
+      "description": "Normalized Ghana phone number, 233XXXXXXXXX"
+    },
+    "code": {
+      "type": "string",
+      "description": "6-digit one-time code (admin only)"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "consumed": {
+      "type": "boolean",
+      "default": false
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "phone",
+    "code",
+    "expires_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

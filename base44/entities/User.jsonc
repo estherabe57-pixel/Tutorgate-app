@@ -1,0 +1,39 @@
+{
+  "properties": {
+    "role": {
+      "type": "string",
+      "description": "The role of the user in the app",
+      "enum": [
+        "admin",
+        "user"
+      ]
+    },
+    "phone": {
+      "type": "string",
+      "description": "Mobile number captured at signup for contact and SMS updates"
+    },
+    "account_type": {
+      "type": "string",
+      "description": "Account role chosen at sign-up: tutor, family or school",
+      "enum": [
+        "tutor",
+        "family",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only inside private chat and to the user themselves"
+    }
+  },
+  "required": [
+    "role"
+  ],
+  "name": "User",
+  "type": "object"
+}

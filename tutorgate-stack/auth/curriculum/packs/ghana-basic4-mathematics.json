@@ -1,0 +1,104 @@
+{
+  "country_code": "GH",
+  "curriculum_code": "nacca-sbc",
+  "grade_code": "B4",
+  "subject_slug": "mathematics",
+  "version": "2024-pilot-draft",
+  "source_document": "NaCCA Standards-Based Curriculum, Basic 4 Mathematics (draft pending official supply)",
+  "source_url": "https://nacca.gov.gh",
+  "strands": [
+    {
+      "code": "N1",
+      "name": "Number",
+      "sub_strands": [
+        {
+          "code": "N1.1",
+          "name": "Whole Numbers: Counting, Representation, Cardinality and Ordinality",
+          "topics": [
+            {
+              "code": "N1.1.1",
+              "name": "Counting and place value",
+              "description": "DRAFT — placeholder topic pending official NaCCA wording",
+              "content_standards": [
+                {
+                  "code": "B4.1.1",
+                  "description": "DRAFT content standard — review against official SBC Basic 4 document",
+                  "indicators": [
+                    {
+                      "code": "B4.1.1.1",
+                      "description": "DRAFT indicator — count and represent whole numbers up to 100,000 (pending official NaCCA wording)",
+                      "cognitive_level": "remember",
+                      "difficulty": 2,
+                      "status": "draft",
+                      "review_note": "Replace with official indicator text before publishing"
+                    },
+                    {
+                      "code": "B4.1.1.2",
+                      "description": "DRAFT indicator — identify place value of digits in numbers up to 100,000 (pending official NaCCA wording)",
+                      "cognitive_level": "apply",
+                      "difficulty": 3,
+                      "status": "draft",
+                      "review_note": "Replace with official indicator text before publishing"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "code": "N1.1.2",
+              "name": "Comparing and ordering whole numbers",
+              "description": "DRAFT — placeholder topic pending official NaCCA wording",
+              "content_standards": [
+                {
+                  "code": "B4.1.2",
+                  "description": "DRAFT content standard — review against official SBC Basic 4 document",
+                  "indicators": [
+                    {
+                      "code": "B4.1.2.1",
+                      "description": "DRAFT indicator — compare and order whole numbers up to 100,000 using <, > and = (pending official NaCCA wording)",
+                      "cognitive_level": "apply",
+                      "difficulty": 3,
+                      "status": "draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "N2",
+      "name": "Operations on Numbers",
+      "sub_strands": [
+        {
+          "code": "N2.1",
+          "name": "Addition and Subtraction",
+          "topics": [
+            {
+              "code": "N2.1.1",
+              "name": "Addition and subtraction of whole numbers",
+              "description": "DRAFT — placeholder topic pending official NaCCA wording",
+              "content_standards": [
+                {
+                  "code": "B4.2.1",
+                  "description": "DRAFT content standard — review against official SBC Basic 4 document",
+                  "indicators": [
+                    {
+                      "code": "B4.2.1.1",
+                      "description": "DRAFT indicator — add and subtract whole numbers up to 100,000 (pending official NaCCA wording)",
+                      "cognitive_level": "apply",
+                      "difficulty": 3,
+                      "status": "draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

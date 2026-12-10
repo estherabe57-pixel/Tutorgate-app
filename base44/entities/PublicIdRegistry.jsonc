@@ -1,0 +1,63 @@
+{
+  "name": "PublicIdRegistry",
+  "type": "object",
+  "properties": {
+    "id_string": {
+      "type": "string",
+      "description": "The full public ID, e.g. TUG-AB3XK"
+    },
+    "id_type": {
+      "type": "string",
+      "enum": [
+        "tutor",
+        "family",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retired"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ]
+    }
+  },
+  "required": [
+    "id_string",
+    "id_type"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

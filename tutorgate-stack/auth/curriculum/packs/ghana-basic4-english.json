@@ -1,0 +1,75 @@
+{
+  "country_code": "GH",
+  "curriculum_code": "nacca-sbc",
+  "grade_code": "B4",
+  "subject_slug": "english",
+  "version": "2024-pilot-draft",
+  "source_document": "NaCCA Standards-Based Curriculum, Basic 4 English Language (draft pending official supply)",
+  "source_url": "https://nacca.gov.gh",
+  "strands": [
+    {
+      "code": "OR",
+      "name": "Oral Language",
+      "sub_strands": [
+        {
+          "code": "OR.1",
+          "name": "Listening and Speaking",
+          "topics": [
+            {
+              "code": "OR.1.1",
+              "name": "Listening comprehension",
+              "description": "DRAFT — placeholder topic pending official NaCCA wording",
+              "content_standards": [
+                {
+                  "code": "B4.OR.1",
+                  "description": "DRAFT content standard — review against official SBC Basic 4 document",
+                  "indicators": [
+                    {
+                      "code": "B4.OR.1.1",
+                      "description": "DRAFT indicator — listen attentively and respond to spoken instructions (pending official NaCCA wording)",
+                      "cognitive_level": "understand",
+                      "difficulty": 2,
+                      "status": "draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "R",
+      "name": "Reading",
+      "sub_strands": [
+        {
+          "code": "R.1",
+          "name": "Phonics and Word Recognition",
+          "topics": [
+            {
+              "code": "R.1.1",
+              "name": "Reading words and sentences",
+              "description": "DRAFT — placeholder topic pending official NaCCA wording",
+              "content_standards": [
+                {
+                  "code": "B4.R.1",
+                  "description": "DRAFT content standard — review against official SBC Basic 4 document",
+                  "indicators": [
+                    {
+                      "code": "B4.R.1.1",
+                      "description": "DRAFT indicator — read grade-appropriate words and simple sentences fluently (pending official NaCCA wording)",
+                      "cognitive_level": "apply",
+                      "difficulty": 3,
+                      "status": "draft"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
