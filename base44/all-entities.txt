@@ -1,0 +1,1841 @@
+﻿=== conversation.jsonc ===
+{
+  "name": "Conversation",
+  "type": "object",
+  "properties": {
+    "tutor_profile_id": {
+      "type": "string"
+    },
+    "tutor_user_id": {
+      "type": "string"
+    },
+    "tutor_public_id": {
+      "type": "string"
+    },
+    "tutor_name": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "hirer_type": {
+      "type": "string",
+      "enum": [
+        "parent",
+        "ward",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "hirer_name": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_message": {
+      "type": "string"
+    },
+    "last_message_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tutor_profile_id",
+    "participants"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.participants": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "data.participants": {
+        "$in": [
+          "{{user.id}}"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== CurriculumNode.jsonc ===
+{
+  "name": "Conversation",
+  "type": "object",
+  "properties": {
+    "tutor_profile_id": {
+      "type": "string"
+    },
+    "tutor_user_id": {
+      "type": "string"
+    },
+    "tutor_public_id": {
+      "type": "string"
+    },
+    "tutor_name": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "hirer_type": {
+      "type": "string",
+      "enum": [
+        "parent",
+        "ward",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "hirer_name": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_message": {
+      "type": "string"
+    },
+    "last_message_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tutor_profile_id",
+    "participants"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.participants": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "data.participants": {
+        "$in": [
+          "{{user.id}}"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== ExamAnswerKey.jsonc ===
+{
+  "name": "ExamAnswerKey",
+  "type": "object",
+  "properties": {
+    "paper_id": {
+      "type": "string"
+    },
+    "ward_user_id": {
+      "type": "string"
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    }
+  },
+  "required": [
+    "paper_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== ExamBooking.Jsonc ===
+{
+  "name": "ExamBooking",
+  "type": "object",
+  "properties": {
+    "owner_user_id": {
+      "type": "string"
+    },
+    "subscription_id": {
+      "type": "string"
+    },
+    "ward_name": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term",
+        "bece-mock",
+        "wassce-mock"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "pink"
+      ]
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": [
+        "medium",
+        "standard",
+        "higher"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    "scheduled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "duration_minutes": {
+      "type": "number"
+    },
+    "guardian_email": {
+      "type": "string"
+    },
+    "guardian_phone": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "started",
+        "completed",
+        "cancelled",
+        "missed"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green",
+        "red",
+        "gray"
+      ]
+    },
+    "paper_id": {
+      "type": "string"
+    },
+    "reminder_sent": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ward_name",
+    "subject",
+    "scheduled_at",
+    "duration_minutes"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
+=== ExamPaper.jsonc ===
+{
+  "name": "ExamPaper",
+  "type": "object",
+  "properties": {
+    "subscription_id": {
+      "type": "string"
+    },
+    "booking_id": {
+      "type": "string",
+      "description": "Linked ExamBooking when the paper was scheduled"
+    },
+    "ward_user_id": {
+      "type": "string"
+    },
+    "ward_name": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term",
+        "bece-mock",
+        "wassce-mock"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "pink"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "submitted"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "total_questions": {
+      "type": "number"
+    },
+    "duration_minutes": {
+      "type": "number"
+    },
+    "opens_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "boolean"
+      }
+    },
+    "correct_count": {
+      "type": "number"
+    },
+    "score": {
+      "type": "number"
+    },
+    "grade": {
+      "type": "string"
+    },
+    "indicator_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "subscription_id",
+    "subject"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.ward_user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== ExamQuestion.jsonc ===
+{
+  "name": "ExamQuestion",
+  "type": "object",
+  "properties": {
+    "paper_id": {
+      "type": "string"
+    },
+    "ward_user_id": {
+      "type": "string"
+    },
+    "order": {
+      "type": "number"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "indicator_code": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "paper_id",
+    "prompt"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.ward_user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== ExamSubscription.jsonc ===
+{
+  "name": "ExamSubscription",
+  "type": "object",
+  "properties": {
+    "owner_user_id": {
+      "type": "string"
+    },
+    "ward_name": {
+      "type": "string"
+    },
+    "guardian_name": {
+      "type": "string"
+    },
+    "guardian_phone": {
+      "type": "string"
+    },
+    "guardian_email": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term",
+        "bece-mock",
+        "wassce-mock"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "pink"
+      ]
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "price": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "expired"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ]
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "consent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reference": {
+      "type": "string"
+    },
+    "expires_date": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "required": [
+    "level",
+    "exam_type",
+    "subjects",
+    "guardian_email",
+    "guardian_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.owner_user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.owner_user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== FamilyProfile.Jsonc ===
+{
+  "name": "FamilyProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "FAM-GH-XXXXX family ID"
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only in private chat"
+    },
+    "wards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Ward's name, only the family sees it"
+          },
+          "level": {
+            "type": "string"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days_per_week": {
+            "type": "number"
+          },
+          "preferred_days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "budget_min": {
+      "type": "number"
+    },
+    "budget_max": {
+      "type": "number"
+    },
+    "budget_unit": {
+      "type": "string",
+      "enum": [
+        "per_month",
+        "per_week",
+        "per_session"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string",
+      "description": "Neighbourhood-Region, e.g. Lamashegu-Northern"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
+=== GESSubjectMaster.jsonc ===
+{
+  "name": "GESSubjectMaster",
+  "type": "object",
+  "properties": {
+    "subject_slug": {
+      "type": "string",
+      "description": "Subject slug matching catalog SUBJECTS, e.g. mathematics"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "level_bands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "primary, jhs, shs bands where the subject is offered"
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Specific GES levels, e.g. Basic 1..Basic 6, SHS 1..SHS 3"
+    },
+    "curricula": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "sbc, ccp, shs-core, shs-elective"
+    },
+    "is_core": {
+      "type": "boolean",
+      "description": "True when the subject is a core subject at its basic/jhs band"
+    },
+    "exam_types_offered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "midterm, end-of-term, bece-mock, wassce-mock"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retired"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "subject_slug",
+    "subject_name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== Message.jsonc ===
+{
+  "name": "Message",
+  "type": "object",
+  "properties": {
+    "conversation_id": {
+      "type": "string"
+    },
+    "sender_id": {
+      "type": "string"
+    },
+    "sender_name": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "conversation_id",
+    "body"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.participants": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$and": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.participants": {
+            "$in": [
+              "{{user.id}}"
+            ]
+          }
+        }
+      ]
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== Neighbourhood.jsonc ===
+{
+  "name": "Neighbourhood",
+  "type": "object",
+  "properties": {
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "description": "Neighbourhood or well-known area"
+    },
+    "slug": {
+      "type": "string",
+      "description": "region-district-name slug, used for dedupe"
+    }
+  },
+  "required": [
+    "region",
+    "district",
+    "name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== OtpCode.jsonc ===
+{
+  "name": "OtpCode",
+  "type": "object",
+  "properties": {
+    "phone": {
+      "type": "string",
+      "description": "Normalized Ghana phone number, 233XXXXXXXXX"
+    },
+    "code": {
+      "type": "string",
+      "description": "6-digit one-time code (admin only)"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "consumed": {
+      "type": "boolean",
+      "default": false
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "phone",
+    "code",
+    "expires_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== PublicIdRegistry.jsonc ===
+{
+  "name": "PublicIdRegistry",
+  "type": "object",
+  "properties": {
+    "id_string": {
+      "type": "string",
+      "description": "The full public ID, e.g. TUG-AB3XK"
+    },
+    "id_type": {
+      "type": "string",
+      "enum": [
+        "tutor",
+        "family",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retired"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ]
+    }
+  },
+  "required": [
+    "id_string",
+    "id_type"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== Resource.jsonc ===
+{
+  "name": "Resource",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "nacca",
+        "curriculum",
+        "avenue"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple"
+      ],
+      "description": "nacca = official NaCCA reference, curriculum = SBC teaching/learning pack, avenue = subject study avenue pack"
+    },
+    "level_band": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "jhs",
+        "shs"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "subject": {
+      "type": "string"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "term": {
+      "type": "number"
+    },
+    "summary": {
+      "type": "string",
+      "description": "One or two lines shown on the resource card"
+    },
+    "body": {
+      "type": "string",
+      "description": "The resource content: key ideas, indicators covered, how to use it"
+    },
+    "key_points": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "indicator_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "source_name": {
+      "type": "string"
+    },
+    "source_url": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "published": {
+      "type": "boolean",
+      "default": true
+    },
+    "download_count": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "title",
+    "kind",
+    "summary"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.published": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== SchoolProfile.jsonc ===
+{
+  "name": "SchoolProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "SCH-GH-XXXXX school ID"
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "school_name": {
+      "type": "string",
+      "description": "Real school name, shown only in private chat"
+    },
+    "school_type": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "jhs",
+        "shs",
+        "technical",
+        "vocational",
+        "mixed"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "pink",
+        "gray"
+      ]
+    },
+    "levels_offered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "programmes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "school_name",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
+=== TermExamSession.jsonc ===
+{
+  "name": "TermExamSession",
+  "type": "object",
+  "properties": {
+    "academic_year": {
+      "type": "string",
+      "description": "Ghana school year, e.g. 2026/2027"
+    },
+    "term": {
+      "type": "number"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "opens_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "closes_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "note": {
+      "type": "string"
+    },
+    "published": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "academic_year",
+    "term",
+    "exam_type",
+    "opens_date",
+    "closes_date"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.published": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== TutorProfile.jsonc ===
+{
+  "name": "TutorProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "TUG-XXXXX tutor ID"
+    },
+    "track": {
+      "type": "string",
+      "enum": [
+        "professional",
+        "non_professional"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "major_subject": {
+      "type": "string"
+    },
+    "major_subject_name": {
+      "type": "string"
+    },
+    "minor_subject": {
+      "type": "string"
+    },
+    "minor_subject_name": {
+      "type": "string"
+    },
+    "subject_offers": {
+      "type": "array",
+      "description": "Per-subject offers (subject, level, days, session length, salary range)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "days_per_week": {
+            "type": "number"
+          },
+          "session_minutes": {
+            "type": "number"
+          },
+          "salary_min": {
+            "type": "number"
+          },
+          "salary_max": {
+            "type": "number"
+          },
+          "salary_unit": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_school": {
+      "type": "string"
+    },
+    "current_school": {
+      "type": "string"
+    },
+    "education_programme": {
+      "type": "string"
+    },
+    "licence_number": {
+      "type": "string",
+      "description": "Typed NTC licence number for professional teachers"
+    },
+    "school_document_reference": {
+      "type": "string",
+      "description": "Typed current school document number/reference for specialist teachers"
+    },
+    "referees": {
+      "type": "array",
+      "description": "Two referee endorsements for specialist teachers",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "endorsement": {
+            "type": "string"
+          },
+          "signature_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "stamp": {
+            "type": "boolean",
+            "description": "Whether an official stamp is present"
+          },
+          "document": {
+            "type": "string",
+            "description": "Private file uri of the referee document"
+          }
+        }
+      }
+    },
+    "ntc_document": {
+      "type": "string",
+      "description": "Private file uri of the NTC card or licence image (legacy)"
+    },
+    "appointment_letter_document": {
+      "type": "string",
+      "description": "Private file uri of the appointment letter (legacy)"
+    },
+    "promotion_letter_document": {
+      "type": "string",
+      "description": "Private file uri of the promotion letter (legacy)"
+    },
+    "student_id_document": {
+      "type": "string",
+      "description": "Private file uri of the student ID (legacy)"
+    },
+    "school_certificate_document": {
+      "type": "string",
+      "description": "Private file uri of the certificate of last school (legacy)"
+    },
+    "school_reference_document": {
+      "type": "string",
+      "description": "Private file uri of the current school document / reference letter for specialist teachers"
+    },
+    "verification_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "stage1_verified",
+        "fully_verified",
+        "rejected",
+        "expired",
+        "suspended"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green",
+        "red",
+        "gray",
+        "yellow"
+      ],
+      "default": "pending",
+      "description": "Two-stage verification state. Never show a status that was not earned."
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verified_by_id": {
+      "type": "string",
+      "description": "Admin who last verified this tutor"
+    },
+    "verification_note": {
+      "type": "string",
+      "description": "Admin review note"
+    },
+    "years_experience": {
+      "type": "number"
+    },
+    "rate_per_hour": {
+      "type": "number"
+    },
+    "salary_min": {
+      "type": "number",
+      "description": "Expected pay guide minimum (whole cedis)"
+    },
+    "salary_max": {
+      "type": "number",
+      "description": "Expected pay guide maximum (whole cedis)"
+    },
+    "salary_unit": {
+      "type": "string",
+      "enum": [
+        "per_month",
+        "per_week",
+        "per_session"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "session_minutes": {
+      "type": "number"
+    },
+    "days_per_week": {
+      "type": "number"
+    },
+    "available_days": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "area": {
+      "type": "string",
+      "description": "Neighbourhood name (kept for back-compat with search)"
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string",
+      "description": "Neighbourhood-Region, e.g. Lamashegu-Northern"
+    },
+    "bio": {
+      "type": "string"
+    },
+    "learning_image": {
+      "type": "string"
+    },
+    "click_count": {
+      "type": "number"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only inside chat"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "notify_channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "sms"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "subscription_status": {
+      "type": "string",
+      "enum": [
+        "trial",
+        "active",
+        "expired"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ]
+    },
+    "trial_ends_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "subscription_ends_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended",
+        "banned"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "major_subject",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
+=== User.jsonc ===
+{
+  "properties": {
+    "role": {
+      "type": "string",
+      "description": "The role of the user in the app",
+      "enum": [
+        "admin",
+        "user"
+      ]
+    },
+    "phone": {
+      "type": "string",
+      "description": "Mobile number captured at signup for contact and SMS updates"
+    },
+    "account_type": {
+      "type": "string",
+      "description": "Account role chosen at sign-up: tutor, family or school",
+      "enum": [
+        "tutor",
+        "family",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only inside private chat and to the user themselves"
+    }
+  },
+  "required": [
+    "role"
+  ],
+  "name": "User",
+  "type": "object"
+}
