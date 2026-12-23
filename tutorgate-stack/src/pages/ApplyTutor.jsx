@@ -11,8 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Progress } from '@/components/ui/progress';
 import { DAYS, LEVELS, SUBJECTS } from '@/lib/catalog';
 import NeighbourhoodPicker from '@/components/NeighbourhoodPicker';
-import RefereeInputs from "@/components/tutor/RefereeInputs";import { Check, Loader2, Upload } from 'lucide-react';
-import { toast } from '@/components/ui/use-toast';
+import RefereeInputs from "@/components/admin/tutor/RefereeInputs";
 
 const emptyForm = {
   track: 'professional',
