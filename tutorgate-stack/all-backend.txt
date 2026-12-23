@@ -1,0 +1,3168 @@
+﻿
+===== all-functions.txt =====
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\generateExamPaper\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+
+const QUESTIONS = 20;
+
+function levelBand(level) {
+  if (/^Basic\s*[1-6]$/i.test(level)) return 'primary';
+  if (/^Basic\s*[7-9]$/i.test(level)) return 'jhs';
+  return 'shs';
+}
+
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const subscriptionId = String(body.subscription_id || '').trim();
+    const subject = String(body.subject || '').trim();
+    if (!subscriptionId || !subject) {
+      return Response.json({ error: 'subscription_id and subject are required' }, { status: 400 });
+    }
+    const difficulty = ['medium', 'standard', 'higher'].includes(body.difficulty) ? body.difficulty : 'standard';
+    const bookingId = String(body.booking_id || '').trim();
+    const scheduledAt = body.scheduled_at ? new Date(body.scheduled_at) : null;
+    const durationOverride = Number(body.duration_minutes) || 0;
+
+    const subscription = await base44.entities.ExamSubscription.get(subscriptionId).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+    if (!subscription) return Response.json({ error: 'Subscription not found' }, { status: 404 });
+    if (subscription.status !== 'active') {
+      return Response.json({ error: 'This exam subscription is not active' }, { status: 400 });
+    }
+    if (!Array.isArray(subscription.subjects) || !subscription.subjects.includes(subject)) {
+      return Response.json({ error: 'That subject is not part of this subscription' }, { status: 400 });
+    }
+
+    if (!bookingId) {
+      const existing = await base44.entities.ExamPaper.filter(
+        { subscription_id: subscriptionId, subject, status: 'ready' },
+        { sort: '-created_date', limit: 1 }
+      );
+      if (existing.items && existing.items.length > 0) {
+        return Response.json({ paper_id: existing.items[0].id, reused: true });
+      }
+    }
+
+    const band = levelBand(subscription.level);
+    let nodeRes = await base44.entities.CurriculumNode.filter(
+      { level: subscription.level, subject, status: 'published' },
+      { limit: 40 }
+    );
+    if (!nodeRes.items || nodeRes.items.length === 0) {
+      nodeRes = await base44.entities.CurriculumNode.filter(
+        { level_band: band, subject, status: 'published' },
+        { limit: 40 }
+      );
+    }
+    const nodes = nodeRes.items || [];
+    const hasStored = nodes.length > 0;
+
+    const bandGuide = {
+      primary: 'PRIMARY (Basic 4-6): use simple, age-appropriate language; lean on recall and basic understanding; everyday Ghanaian contexts (markets, home, school, local places).',
+      jhs: 'JHS (Basic 7-9 / JHS 1-3): balanced recall, understanding and application; some two-step reasoning; Ghanaian contexts.',
+      shs: 'SHS (SHS 1-3): subject-specific terminology; emphasis on application and reasoning; senior high school contexts.',
+    }[band];
+    const typeGuide = {
+      midterm: 'MID-TERM paper: cover the current strand/term indicators; shorter, formative.',
+      'end-of-term': 'END-OF-TERM paper: cover the full term indicators; summative.',
+      'bece-mock': 'BECE MOCK (JHS 3): follow BECE objective test style; Ghanaian basic school context.',
+      'wassce-mock': 'WASSCE MOCK (SHS 3): follow WASSCE objective test style; senior high school context.',
+    }[subscription.exam_type] || '';
+
+    const difficultyGuide = {
+      medium: 'MEDIUM difficulty: mostly recall and basic understanding; straightforward, single-step items.',
+      standard: 'STANDARD difficulty: a balance of understanding and application; some two-step reasoning.',
+      higher: 'HIGHER difficulty: emphasis on application and reasoning; multi-step problems and discriminating distractors.',
+    }[difficulty];
+
+    const baseRules = `Write exactly ${QUESTIONS} multiple-choice questions.
+Rules:
+- Every question must test a real NaCCA/GES curriculum indicator for ${subscription.level} ${subject} and stay strictly within ${subscription.level} level, calibrated to the difficulty above.
+- Four options each, one unambiguously correct, three plausible distractors. No "all of the above".
+- Use Ghanaian contexts (markets, schools, local places, cedis) where natural.
+- No diagrams, images or tables â€” plain text only. Use simple fractions like 3/4.
+- Mix recall, understanding, application and reasoning in proportion to the difficulty.
+- Never repeat a question.
+- For each question, set indicator_code to the official NaCCA indicator code it tests (e.g. B4.1.1.1.1), or an empty string if unsure.
+Return JSON only.`;
+
+    const questionSchema = {
+      type: 'object',
+      properties: {
+        duration_minutes: { type: 'number' },
+        questions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              prompt: { type: 'string' },
+              options: { type: 'array', items: { type: 'string' } },
+              correct_index: { type: 'number' },
+              indicator_code: { type: 'string' }
+            },
+            required: ['prompt', 'options', 'correct_index']
+          }
+        }
+      },
+      required: ['questions']
+    };
+
+    let llm;
+    if (hasStored) {
+      const indicators = nodes
+        .slice(0, 24)
+        .map((n) => `- [${n.indicator_code || 'SBC'}] ${n.indicator} (strand: ${n.strand || 'general'}${n.sub_strand ? ', sub-strand: ' + n.sub_strand : ''})`)
+        .join('\n');
+      const prompt = `You are a Ghanaian exam writer preparing a ${subscription.exam_type.replace('-', ' ')} paper for ${subscription.level} pupils/students, subject: ${subject}. Difficulty: ${difficultyGuide}
+${bandGuide}
+${typeGuide}
+
+Curriculum indicators available for this term (official NaCCA/GES):
+${indicators}
+
+${baseRules}`;
+      llm = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt,
+        model: 'claude-sonnet-5',
+        response_json_schema: questionSchema
+      });
+    } else {
+      const webPrompt = `You are a Ghanaian exam writer preparing a ${subscription.exam_type.replace('-', ' ')} paper for ${subscription.level} pupils/students, subject: ${subject}.
+${bandGuide}
+${typeGuide}
+Difficulty: ${difficultyGuide}
+
+First, using official NaCCA / GES curriculum and syllabus documents, identify the real learning indicators (strands, sub-strands, content standards and indicator codes such as B4.1.1.1.1) for ${subscription.level} ${subject} for the current term. Use only official sources.
+
+Then ${baseRules}`;
+      console.warn(`[generateExamPaper] No published CurriculumNode for ${subscription.level} ${subject} â€” generating from web-sourced official NaCCA/GES indicators. Please review the paper for accuracy.`);
+      llm = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: webPrompt,
+        model: 'gemini_3_1_pro',
+        add_context_from_internet: true,
+        response_json_schema: questionSchema
+      });
+    }
+
+    const raw = Array.isArray(llm?.questions) ? llm.questions : [];
+    const questions = raw
+      .filter((q) => q && typeof q.prompt === 'string' && Array.isArray(q.options) && q.options.length === 4)
+      .map((q) => ({
+        prompt: q.prompt.trim(),
+        options: q.options.map((o) => String(o).trim()),
+        correct: Math.min(3, Math.max(0, Number(q.correct_index) || 0)),
+        indicator_code: q.indicator_code || ''
+      }))
+      .slice(0, QUESTIONS);
+
+    if (questions.length < 10) {
+      return Response.json({ error: 'The paper could not be generated. Please try again.' }, { status: 502 });
+    }
+
+    const duration = durationOverride
+      ? Math.min(120, Math.max(15, durationOverride))
+      : Math.min(75, Math.max(20, Math.round(Number(llm?.duration_minutes) || 40)));
+    const codes = [...new Set(questions.map((q) => q.indicator_code).filter(Boolean))];
+    const opensAt = (scheduledAt && !isNaN(scheduledAt.getTime())) ? scheduledAt.toISOString() : new Date().toISOString();
+
+    const paper = await base44.asServiceRole.entities.ExamPaper.create({
+      subscription_id: subscriptionId,
+      booking_id: bookingId || undefined,
+      ward_user_id: subscription.owner_user_id,
+      ward_name: subscription.ward_name || '',
+      level: subscription.level,
+      subject,
+      subject_name: subject.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      exam_type: subscription.exam_type,
+      status: 'ready',
+      total_questions: questions.length,
+      duration_minutes: duration,
+      opens_at: opensAt,
+      answers: [],
+      indicator_codes: codes
+    });
+
+    await base44.asServiceRole.entities.ExamQuestion.bulkCreate(
+      questions.map((q, i) => ({
+        paper_id: paper.id,
+        ward_user_id: subscription.owner_user_id,
+        order: i + 1,
+        prompt: q.prompt,
+        options: q.options,
+        indicator_code: q.indicator_code
+      }))
+    );
+
+    await base44.asServiceRole.entities.ExamAnswerKey.create({
+      paper_id: paper.id,
+      ward_user_id: subscription.owner_user_id,
+      answers: questions.map((q) => q.correct)
+    });
+
+    return Response.json({ paper_id: paper.id, total_questions: questions.length, reused: false });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\initiatePaystackPayment\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+import { tutorPlanForTrack, examAmountPesewas } from '../../shared/paystackPricing.ts';
+
+export default async function(req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const { plan_type, callback_url, subscription_id } = body;
+    if (!plan_type) return Response.json({ error: 'plan_type is required' }, { status: 400 });
+    if (!callback_url) return Response.json({ error: 'callback_url is required' }, { status: 400 });
+
+    let amount; // pesewas
+    let label;
+    const metadata = { user_id: user.id, plan_type };
+
+    if (plan_type === 'tutor') {
+      const page = await base44.entities.TutorProfile.filter({ created_by_id: user.id }, { limit: 1 });
+      const tutor = page.items?.[0];
+      if (!tutor) return Response.json({ error: 'You do not have a tutor profile to subscribe.' }, { status: 400 });
+      const plan = tutorPlanForTrack(tutor.track);
+      amount = plan.amount;
+      label = plan.label;
+      metadata.track = tutor.track;
+      metadata.tutor_profile_id = tutor.id;
+    } else if (plan_type === 'exam') {
+      if (!subscription_id) return Response.json({ error: 'subscription_id is required for exam plans' }, { status: 400 });
+      const sub = await base44.entities.ExamSubscription.get(subscription_id).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      if (!sub) return Response.json({ error: 'Exam plan not found' }, { status: 404 });
+      if (sub.owner_user_id !== user.id) return Response.json({ error: 'This exam plan belongs to another account.' }, { status: 403 });
+      const count = (sub.subjects || []).length;
+      if (count < 2) return Response.json({ error: 'Pick at least 2 subjects for a paid plan.' }, { status: 400 });
+      amount = examAmountPesewas(count);
+      label = `Test My Ward â€” ${count} subject${count === 1 ? '' : 's'} (annual)`;
+      metadata.subscription_id = sub.id;
+      metadata.subject_count = count;
+    } else {
+      return Response.json({ error: 'Unknown plan_type' }, { status: 400 });
+    }
+
+    const reference = `TG-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
+    const key = secrets.get('PAYSTACK_SECRET_KEY');
+    if (!key) return Response.json({ error: 'Paystack is not configured.' }, { status: 500 });
+
+    const res = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({
+        email: user.email,
+        amount,
+        currency: 'GHS',
+        reference,
+        callback_url,
+        metadata,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data.status || !data.data?.authorization_url) {
+      return Response.json({ error: data.message || 'Paystack could not start the payment' }, { status: 502 });
+    }
+    return Response.json({ authorization_url: data.data.authorization_url, reference, amount, label });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\mintPublicId\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { ID_PREFIXES, generateCandidateId } from '../../shared/publicId.ts';
+
+export default async function(req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    const { type } = await req.json().catch(() => ({}));
+    if (!ID_PREFIXES[type]) return Response.json({ error: 'Invalid id type' }, { status: 400 });
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const candidate = generateCandidateId(type);
+      const existing = await base44.asServiceRole.entities.PublicIdRegistry.filter(
+        { id_string: candidate },
+        { limit: 1 }
+      );
+      if (existing.items?.length) continue;
+      await base44.asServiceRole.entities.PublicIdRegistry.create({
+        id_string: candidate,
+        id_type: type,
+        owner_user_id: user.id,
+        status: 'active',
+      });
+      return Response.json({ id_string: candidate });
+    }
+    return Response.json({ error: 'Could not generate a unique id' }, { status: 500 });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\scheduleExam\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const subscriptionId = String(body.subscription_id || '').trim();
+    const subject = String(body.subject || '').trim();
+    const difficulty = ['medium', 'standard', 'higher'].includes(body.difficulty) ? body.difficulty : 'standard';
+    const duration = Math.min(120, Math.max(15, Number(body.duration_minutes) || 40));
+    if (!subscriptionId || !subject || !body.scheduled_at) {
+      return Response.json({ error: 'subscription_id, subject and scheduled_at are required' }, { status: 400 });
+    }
+    const ts = new Date(body.scheduled_at).getTime();
+    if (isNaN(ts)) return Response.json({ error: 'Invalid scheduled_at' }, { status: 400 });
+    if (ts < Date.now() - 60000) return Response.json({ error: 'Pick a future date and time' }, { status: 400 });
+
+    const sub = await base44.entities.ExamSubscription.get(subscriptionId).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+    if (!sub) return Response.json({ error: 'Subscription not found' }, { status: 404 });
+    if (sub.owner_user_id !== user.id) return Response.json({ error: 'Not your subscription' }, { status: 403 });
+    if (sub.status !== 'active') return Response.json({ error: 'This exam plan is not active' }, { status: 400 });
+    if (!Array.isArray(sub.subjects) || !sub.subjects.includes(subject)) {
+      return Response.json({ error: 'That subject is not part of this plan' }, { status: 400 });
+    }
+
+    const ward = sub.ward_name || 'Ward';
+    const start = ts;
+    const end = ts + duration * 60000;
+    const existing = await base44.entities.ExamBooking.filter(
+      { created_by_id: user.id, ward_name: ward, status: { $in: ['scheduled', 'started'] } },
+      { limit: 50 }
+    );
+    const clash = (existing.items || []).find((b) => {
+      const es = new Date(b.scheduled_at).getTime();
+      const ee = es + (b.duration_minutes || 40) * 60000;
+      return start < ee && es < end;
+    });
+    if (clash) {
+      return Response.json(
+        { error: `Clash: ${ward} already has ${clash.subject_name || clash.subject} at ${new Date(clash.scheduled_at).toLocaleString()}` },
+        { status: 409 }
+      );
+    }
+
+    const booking = await base44.entities.ExamBooking.create({
+      owner_user_id: user.id,
+      subscription_id: subscriptionId,
+      ward_name: ward,
+      level: sub.level,
+      subject,
+      subject_name: subject.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      exam_type: sub.exam_type,
+      difficulty,
+      scheduled_at: new Date(ts).toISOString(),
+      duration_minutes: duration,
+      guardian_email: sub.guardian_email,
+      guardian_phone: sub.guardian_phone,
+      status: 'scheduled',
+      reminder_sent: false,
+    });
+
+    return Response.json({ booking });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\sendExamReminders\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+
+// Invoked by a scheduled workflow (dashboard -> Workflows -> New -> Scheduled, hourly).
+// Finds exams happening within the next 24h whose reminder has not been sent and emails the guardian.
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const now = Date.now();
+    const horizon = now + 24 * 3600 * 1000;
+    const page = await base44.asServiceRole.entities.ExamBooking.filter(
+      { status: 'scheduled', reminder_sent: false, scheduled_at: { $gte: new Date(now).toISOString(), $lte: new Date(horizon).toISOString() } },
+      { limit: 100 }
+    );
+    let sent = 0;
+    for (const b of (page.items || [])) {
+      try {
+        if (!b.guardian_email) continue;
+        await base44.asServiceRole.integrations.Core.SendEmail({
+          to: b.guardian_email,
+          subject: `Reminder: ${b.ward_name}'s ${b.subject_name || b.subject} exam on TutorGate`,
+          text: `Hello,\n\nThis is a reminder that ${b.ward_name}'s ${b.subject_name || b.subject} exam is scheduled for ${new Date(b.scheduled_at).toLocaleString()} and lasts ${b.duration_minutes} minutes.\n\nOpen Test My Ward to start when it's time.\n\nTutorGate GH`,
+        });
+        await base44.asServiceRole.entities.ExamBooking.update(b.id, { reminder_sent: true });
+        sent++;
+      } catch (e) {
+        // skip this one, continue with the rest
+      }
+    }
+    return Response.json({ sent, checked: (page.items || []).length });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\sendPhoneOtp\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+import { normalizeGhanaPhone } from '../../shared/phone.ts';
+
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const { phone } = await req.json().catch(() => ({}));
+    const normalized = normalizeGhanaPhone(phone);
+    if (!normalized) return Response.json({ error: 'Enter a valid Ghana phone number.' }, { status: 400 });
+
+    const since = new Date(Date.now() - 60000).toISOString();
+    const recent = await base44.asServiceRole.entities.OtpCode.filter(
+      { phone: normalized, created_date: { $gte: since } },
+      { sort: '-created_date', limit: 1 }
+    );
+    if (recent.items && recent.items.length) {
+      return Response.json({ error: 'A code was just sent. Wait a minute and try again.' }, { status: 429 });
+    }
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expires_at = new Date(Date.now() + 5 * 60000).toISOString();
+    await base44.asServiceRole.entities.OtpCode.create({
+      phone: normalized,
+      code,
+      expires_at,
+      consumed: false,
+      attempts: 0,
+    });
+
+    const key = secrets.get('SMS_API_KEY');
+    if (!key) return Response.json({ error: 'SMS is not configured yet.' }, { status: 500 });
+    const sender = secrets.get('SMS_SENDER_ID') || 'TUTORGATE';
+    const message = `Your TutorGate verification code is ${code}. It expires in 5 minutes.`;
+
+    const res = await fetch('https://sms.arkesel.com/api/v2/sms/send', {
+      method: 'POST',
+      headers: { 'api-key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sender, message, recipients: [normalized] }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data || data.status !== 'success') {
+      return Response.json({ error: data?.message || 'Could not send the SMS code.' }, { status: 502 });
+    }
+    return Response.json({ sent: true });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\submitExamPaper\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+
+function gradeFor(score) {
+  if (score >= 80) return 'A1';
+  if (score >= 75) return 'B2';
+  if (score >= 70) return 'B3';
+  if (score >= 65) return 'C4';
+  if (score >= 60) return 'C5';
+  if (score >= 55) return 'C6';
+  if (score >= 50) return 'D7';
+  if (score >= 45) return 'E8';
+  return 'F9';
+}
+
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const paperId = String(body.paper_id || '').trim();
+    const submitted = Array.isArray(body.answers) ? body.answers : null;
+    if (!paperId || !submitted) {
+      return Response.json({ error: 'paper_id and answers are required' }, { status: 400 });
+    }
+
+    const paper = await base44.entities.ExamPaper.get(paperId).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+    if (!paper) return Response.json({ error: 'Paper not found' }, { status: 404 });
+    if (paper.status === 'submitted') {
+      return Response.json({ error: 'This paper has already been submitted' }, { status: 400 });
+    }
+
+    const keys = await base44.asServiceRole.entities.ExamAnswerKey.filter({ paper_id: paperId }, { limit: 1 });
+    const key = keys.items && keys.items[0];
+    if (!key || !Array.isArray(key.answers) || key.answers.length === 0) {
+      return Response.json({ error: 'Answer key missing for this paper' }, { status: 500 });
+    }
+
+    const answers = submitted.map((a) => (Number.isInteger(a) ? a : -1));
+    const results = key.answers.map((correct, i) => answers[i] === correct);
+    const correctCount = results.filter(Boolean).length;
+    const total = key.answers.length;
+    const score = Math.round((correctCount / total) * 100);
+    const grade = gradeFor(score);
+
+    const updated = await base44.asServiceRole.entities.ExamPaper.update(paperId, {
+      status: 'submitted',
+      submitted_at: new Date().toISOString(),
+      answers,
+      results,
+      correct_count: correctCount,
+      score,
+      grade
+    });
+
+    let emailed = false;
+    try {
+      const subs = await base44.asServiceRole.entities.ExamSubscription.filter({ id: paper.subscription_id }, { limit: 1 });
+      const subscription = subs.items && subs.items[0];
+      if (subscription?.guardian_email) {
+        await base44.asServiceRole.integrations.Core.SendEmail({
+          to: subscription.guardian_email,
+          subject: `${paper.ward_name || 'Your ward'} â€” ${paper.subject_name || paper.subject} result: ${score}% (${grade})`,
+          body: `Hello ${subscription.guardian_name || 'there'},
+
+${paper.ward_name || 'Your ward'} has completed the ${paper.exam_type.replace('-', ' ')} ${paper.subject_name || paper.subject} paper for ${paper.level}.
+
+Score: ${correctCount} of ${total} (${score}%) â€” grade ${grade}.
+
+Indicators covered: ${(paper.indicator_codes || []).join(', ') || 'see paper'}.
+
+Open TutorGate to review the paper and the questions to revisit.
+
+â€” TutorGate GH`
+        });
+        emailed = true;
+      }
+    } catch (mailError) {
+      emailed = false;
+    }
+
+    return Response.json({
+      score,
+      grade,
+      correct_count: correctCount,
+      total,
+      answers,
+      correct_answers: key.answers,
+      results,
+      emailed,
+      paper: updated
+    });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\verifyPaystackPayment\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+import { tutorPlanForTrack, examAmountPesewas } from '../../shared/paystackPricing.ts';
+
+function addYears(date, years) {
+  const d = new Date(date);
+  d.setFullYear(d.getFullYear() + years);
+  return d.toISOString().slice(0, 10);
+}
+
+export default async function(req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    const { reference } = body;
+    if (!reference) return Response.json({ error: 'reference is required' }, { status: 400 });
+
+    const key = secrets.get('PAYSTACK_SECRET_KEY');
+    if (!key) return Response.json({ error: 'Paystack is not configured.' }, { status: 500 });
+
+    const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data.status || data.data?.status !== 'success') {
+      return Response.json({ error: 'Payment not successful', status: data.data?.status || 'unknown' }, { status: 402 });
+    }
+
+    const meta = data.data.metadata || {};
+    if (meta.user_id && meta.user_id !== user.id) {
+      return Response.json({ error: 'This payment belongs to a different account.' }, { status: 403 });
+    }
+
+    const paidAmount = Number(data.data.amount) || 0;
+    if (data.data.currency !== 'GHS') {
+      return Response.json({ error: 'Unexpected currency.' }, { status: 400 });
+    }
+    let expectedAmount;
+    if (meta.plan_type === 'tutor') expectedAmount = tutorPlanForTrack(meta.track).amount;
+    else if (meta.plan_type === 'exam') expectedAmount = examAmountPesewas(meta.subject_count);
+    if (expectedAmount && paidAmount !== expectedAmount) {
+      return Response.json({ error: 'Paid amount does not match the expected tier price.' }, { status: 400 });
+    }
+
+    const endDate = addYears(new Date(), 1);
+    const planType = meta.plan_type;
+
+    if (planType === 'tutor') {
+      const tutorId = meta.tutor_profile_id;
+      if (!tutorId) return Response.json({ error: 'Missing tutor profile in payment metadata' }, { status: 400 });
+      await base44.asServiceRole.entities.TutorProfile.update(tutorId, {
+        subscription_status: 'active',
+        subscription_ends_date: endDate,
+      });
+      return Response.json({ activated: true, plan_type: 'tutor', subscription_ends_date: endDate });
+    }
+
+    if (planType === 'exam') {
+      const subId = meta.subscription_id;
+      if (!subId) return Response.json({ error: 'Missing subscription in payment metadata' }, { status: 400 });
+      await base44.asServiceRole.entities.ExamSubscription.update(subId, {
+        status: 'active',
+        expires_date: endDate,
+        reference,
+      });
+      return Response.json({ activated: true, plan_type: 'exam', subscription_id: subId, expires_date: endDate });
+    }
+
+    return Response.json({ error: 'Unknown plan type in payment metadata' }, { status: 400 });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+=== C:\Users\ThinkPad\Tutorgategh\base44\functions\verifyPhoneOtp\fx entry.ts ===
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { normalizeGhanaPhone } from '../../shared/phone.ts';
+
+export default async function (req) {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const { phone, code } = await req.json().catch(() => ({}));
+    const normalized = normalizeGhanaPhone(phone);
+    if (!normalized || !code) return Response.json({ error: 'Phone and code are required.' }, { status: 400 });
+
+    const page = await base44.asServiceRole.entities.OtpCode.filter(
+      { phone: normalized, consumed: false },
+      { sort: '-created_date', limit: 1 }
+    );
+    const record = page.items?.[0];
+    if (!record) return Response.json({ error: 'No code found. Request a new one.' }, { status: 404 });
+    if (new Date(record.expires_at).getTime() < Date.now()) {
+      return Response.json({ error: 'This code has expired. Request a new one.' }, { status: 410 });
+    }
+    if ((record.attempts || 0) >= 5) {
+      return Response.json({ error: 'Too many attempts. Request a new code.' }, { status: 429 });
+    }
+    if (String(record.code) !== String(code)) {
+      await base44.asServiceRole.entities.OtpCode.update(record.id, { attempts: (record.attempts || 0) + 1 });
+      return Response.json({ error: 'Wrong code. Try again.' }, { status: 400 });
+    }
+    await base44.asServiceRole.entities.OtpCode.update(record.id, { consumed: true });
+    return Response.json({ verified: true });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+
+
+===== all-entities.txt =====
+=== conversation.jsonc ===
+{
+  "name": "Conversation",
+  "type": "object",
+  "properties": {
+    "tutor_profile_id": {
+      "type": "string"
+    },
+    "tutor_user_id": {
+      "type": "string"
+    },
+    "tutor_public_id": {
+      "type": "string"
+    },
+    "tutor_name": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "hirer_type": {
+      "type": "string",
+      "enum": [
+        "parent",
+        "ward",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "hirer_name": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_message": {
+      "type": "string"
+    },
+    "last_message_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tutor_profile_id",
+    "participants"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.participants": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "data.participants": {
+        "$in": [
+          "{{user.id}}"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== CurriculumNode.jsonc ===
+{
+  "name": "Conversation",
+  "type": "object",
+  "properties": {
+    "tutor_profile_id": {
+      "type": "string"
+    },
+    "tutor_user_id": {
+      "type": "string"
+    },
+    "tutor_public_id": {
+      "type": "string"
+    },
+    "tutor_name": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "hirer_type": {
+      "type": "string",
+      "enum": [
+        "parent",
+        "ward",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "hirer_name": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_message": {
+      "type": "string"
+    },
+    "last_message_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "tutor_profile_id",
+    "participants"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.participants": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "data.participants": {
+        "$in": [
+          "{{user.id}}"
+        ]
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== ExamAnswerKey.jsonc ===
+{
+  "name": "ExamAnswerKey",
+  "type": "object",
+  "properties": {
+    "paper_id": {
+      "type": "string"
+    },
+    "ward_user_id": {
+      "type": "string"
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    }
+  },
+  "required": [
+    "paper_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== ExamBooking.Jsonc ===
+{
+  "name": "ExamBooking",
+  "type": "object",
+  "properties": {
+    "owner_user_id": {
+      "type": "string"
+    },
+    "subscription_id": {
+      "type": "string"
+    },
+    "ward_name": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term",
+        "bece-mock",
+        "wassce-mock"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "pink"
+      ]
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": [
+        "medium",
+        "standard",
+        "higher"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    "scheduled_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "duration_minutes": {
+      "type": "number"
+    },
+    "guardian_email": {
+      "type": "string"
+    },
+    "guardian_phone": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "started",
+        "completed",
+        "cancelled",
+        "missed"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green",
+        "red",
+        "gray"
+      ]
+    },
+    "paper_id": {
+      "type": "string"
+    },
+    "reminder_sent": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ward_name",
+    "subject",
+    "scheduled_at",
+    "duration_minutes"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
+=== ExamPaper.jsonc ===
+{
+  "name": "ExamPaper",
+  "type": "object",
+  "properties": {
+    "subscription_id": {
+      "type": "string"
+    },
+    "booking_id": {
+      "type": "string",
+      "description": "Linked ExamBooking when the paper was scheduled"
+    },
+    "ward_user_id": {
+      "type": "string"
+    },
+    "ward_name": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term",
+        "bece-mock",
+        "wassce-mock"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "pink"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "submitted"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "total_questions": {
+      "type": "number"
+    },
+    "duration_minutes": {
+      "type": "number"
+    },
+    "opens_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "boolean"
+      }
+    },
+    "correct_count": {
+      "type": "number"
+    },
+    "score": {
+      "type": "number"
+    },
+    "grade": {
+      "type": "string"
+    },
+    "indicator_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "subscription_id",
+    "subject"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.ward_user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== ExamQuestion.jsonc ===
+{
+  "name": "ExamQuestion",
+  "type": "object",
+  "properties": {
+    "paper_id": {
+      "type": "string"
+    },
+    "ward_user_id": {
+      "type": "string"
+    },
+    "order": {
+      "type": "number"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "indicator_code": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "paper_id",
+    "prompt"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.ward_user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== ExamSubscription.jsonc ===
+{
+  "name": "ExamSubscription",
+  "type": "object",
+  "properties": {
+    "owner_user_id": {
+      "type": "string"
+    },
+    "ward_name": {
+      "type": "string"
+    },
+    "guardian_name": {
+      "type": "string"
+    },
+    "guardian_phone": {
+      "type": "string"
+    },
+    "guardian_email": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term",
+        "bece-mock",
+        "wassce-mock"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "pink"
+      ]
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "price": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "active",
+        "expired"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ]
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "consent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reference": {
+      "type": "string"
+    },
+    "expires_date": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "required": [
+    "level",
+    "exam_type",
+    "subjects",
+    "guardian_email",
+    "guardian_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.owner_user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "data.owner_user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== FamilyProfile.Jsonc ===
+{
+  "name": "FamilyProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "FAM-GH-XXXXX family ID"
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only in private chat"
+    },
+    "wards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Ward's name, only the family sees it"
+          },
+          "level": {
+            "type": "string"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "days_per_week": {
+            "type": "number"
+          },
+          "preferred_days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "budget_min": {
+      "type": "number"
+    },
+    "budget_max": {
+      "type": "number"
+    },
+    "budget_unit": {
+      "type": "string",
+      "enum": [
+        "per_month",
+        "per_week",
+        "per_session"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string",
+      "description": "Neighbourhood-Region, e.g. Lamashegu-Northern"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
+=== GESSubjectMaster.jsonc ===
+{
+  "name": "GESSubjectMaster",
+  "type": "object",
+  "properties": {
+    "subject_slug": {
+      "type": "string",
+      "description": "Subject slug matching catalog SUBJECTS, e.g. mathematics"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "level_bands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "primary, jhs, shs bands where the subject is offered"
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Specific GES levels, e.g. Basic 1..Basic 6, SHS 1..SHS 3"
+    },
+    "curricula": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "sbc, ccp, shs-core, shs-elective"
+    },
+    "is_core": {
+      "type": "boolean",
+      "description": "True when the subject is a core subject at its basic/jhs band"
+    },
+    "exam_types_offered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "midterm, end-of-term, bece-mock, wassce-mock"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retired"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "subject_slug",
+    "subject_name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== Message.jsonc ===
+{
+  "name": "Message",
+  "type": "object",
+  "properties": {
+    "conversation_id": {
+      "type": "string"
+    },
+    "sender_id": {
+      "type": "string"
+    },
+    "sender_name": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "conversation_id",
+    "body"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.participants": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$and": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.participants": {
+            "$in": [
+              "{{user.id}}"
+            ]
+          }
+        }
+      ]
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== Neighbourhood.jsonc ===
+{
+  "name": "Neighbourhood",
+  "type": "object",
+  "properties": {
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "description": "Neighbourhood or well-known area"
+    },
+    "slug": {
+      "type": "string",
+      "description": "region-district-name slug, used for dedupe"
+    }
+  },
+  "required": [
+    "region",
+    "district",
+    "name"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== OtpCode.jsonc ===
+{
+  "name": "OtpCode",
+  "type": "object",
+  "properties": {
+    "phone": {
+      "type": "string",
+      "description": "Normalized Ghana phone number, 233XXXXXXXXX"
+    },
+    "code": {
+      "type": "string",
+      "description": "6-digit one-time code (admin only)"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "consumed": {
+      "type": "boolean",
+      "default": false
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "phone",
+    "code",
+    "expires_at"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== PublicIdRegistry.jsonc ===
+{
+  "name": "PublicIdRegistry",
+  "type": "object",
+  "properties": {
+    "id_string": {
+      "type": "string",
+      "description": "The full public ID, e.g. TUG-AB3XK"
+    },
+    "id_type": {
+      "type": "string",
+      "enum": [
+        "tutor",
+        "family",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retired"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ]
+    }
+  },
+  "required": [
+    "id_string",
+    "id_type"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== Resource.jsonc ===
+{
+  "name": "Resource",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "nacca",
+        "curriculum",
+        "avenue"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple"
+      ],
+      "description": "nacca = official NaCCA reference, curriculum = SBC teaching/learning pack, avenue = subject study avenue pack"
+    },
+    "level_band": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "jhs",
+        "shs"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "subject": {
+      "type": "string"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "term": {
+      "type": "number"
+    },
+    "summary": {
+      "type": "string",
+      "description": "One or two lines shown on the resource card"
+    },
+    "body": {
+      "type": "string",
+      "description": "The resource content: key ideas, indicators covered, how to use it"
+    },
+    "key_points": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "indicator_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "source_name": {
+      "type": "string"
+    },
+    "source_url": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "published": {
+      "type": "boolean",
+      "default": true
+    },
+    "download_count": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "title",
+    "kind",
+    "summary"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.published": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== SchoolProfile.jsonc ===
+{
+  "name": "SchoolProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "SCH-GH-XXXXX school ID"
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "school_name": {
+      "type": "string",
+      "description": "Real school name, shown only in private chat"
+    },
+    "school_type": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "jhs",
+        "shs",
+        "technical",
+        "vocational",
+        "mixed"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "yellow",
+        "pink",
+        "gray"
+      ]
+    },
+    "levels_offered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "programmes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "school_name",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
+=== TermExamSession.jsonc ===
+{
+  "name": "TermExamSession",
+  "type": "object",
+  "properties": {
+    "academic_year": {
+      "type": "string",
+      "description": "Ghana school year, e.g. 2026/2027"
+    },
+    "term": {
+      "type": "number"
+    },
+    "exam_type": {
+      "type": "string",
+      "enum": [
+        "midterm",
+        "end-of-term"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "opens_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "closes_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "note": {
+      "type": "string"
+    },
+    "published": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "academic_year",
+    "term",
+    "exam_type",
+    "opens_date",
+    "closes_date"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.published": true
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
+=== TutorProfile.jsonc ===
+{
+  "name": "TutorProfile",
+  "type": "object",
+  "properties": {
+    "public_id": {
+      "type": "string",
+      "description": "TUG-XXXXX tutor ID"
+    },
+    "track": {
+      "type": "string",
+      "enum": [
+        "professional",
+        "non_professional"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "major_subject": {
+      "type": "string"
+    },
+    "major_subject_name": {
+      "type": "string"
+    },
+    "minor_subject": {
+      "type": "string"
+    },
+    "minor_subject_name": {
+      "type": "string"
+    },
+    "subject_offers": {
+      "type": "array",
+      "description": "Per-subject offers (subject, level, days, session length, salary range)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "days_per_week": {
+            "type": "number"
+          },
+          "session_minutes": {
+            "type": "number"
+          },
+          "salary_min": {
+            "type": "number"
+          },
+          "salary_max": {
+            "type": "number"
+          },
+          "salary_unit": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_school": {
+      "type": "string"
+    },
+    "current_school": {
+      "type": "string"
+    },
+    "education_programme": {
+      "type": "string"
+    },
+    "licence_number": {
+      "type": "string",
+      "description": "Typed NTC licence number for professional teachers"
+    },
+    "school_document_reference": {
+      "type": "string",
+      "description": "Typed current school document number/reference for specialist teachers"
+    },
+    "referees": {
+      "type": "array",
+      "description": "Two referee endorsements for specialist teachers",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "endorsement": {
+            "type": "string"
+          },
+          "signature_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "stamp": {
+            "type": "boolean",
+            "description": "Whether an official stamp is present"
+          },
+          "document": {
+            "type": "string",
+            "description": "Private file uri of the referee document"
+          }
+        }
+      }
+    },
+    "ntc_document": {
+      "type": "string",
+      "description": "Private file uri of the NTC card or licence image (legacy)"
+    },
+    "appointment_letter_document": {
+      "type": "string",
+      "description": "Private file uri of the appointment letter (legacy)"
+    },
+    "promotion_letter_document": {
+      "type": "string",
+      "description": "Private file uri of the promotion letter (legacy)"
+    },
+    "student_id_document": {
+      "type": "string",
+      "description": "Private file uri of the student ID (legacy)"
+    },
+    "school_certificate_document": {
+      "type": "string",
+      "description": "Private file uri of the certificate of last school (legacy)"
+    },
+    "school_reference_document": {
+      "type": "string",
+      "description": "Private file uri of the current school document / reference letter for specialist teachers"
+    },
+    "verification_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "stage1_verified",
+        "fully_verified",
+        "rejected",
+        "expired",
+        "suspended"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green",
+        "red",
+        "gray",
+        "yellow"
+      ],
+      "default": "pending",
+      "description": "Two-stage verification state. Never show a status that was not earned."
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "verified_by_id": {
+      "type": "string",
+      "description": "Admin who last verified this tutor"
+    },
+    "verification_note": {
+      "type": "string",
+      "description": "Admin review note"
+    },
+    "years_experience": {
+      "type": "number"
+    },
+    "rate_per_hour": {
+      "type": "number"
+    },
+    "salary_min": {
+      "type": "number",
+      "description": "Expected pay guide minimum (whole cedis)"
+    },
+    "salary_max": {
+      "type": "number",
+      "description": "Expected pay guide maximum (whole cedis)"
+    },
+    "salary_unit": {
+      "type": "string",
+      "enum": [
+        "per_month",
+        "per_week",
+        "per_session"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "session_minutes": {
+      "type": "number"
+    },
+    "days_per_week": {
+      "type": "number"
+    },
+    "available_days": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "area": {
+      "type": "string",
+      "description": "Neighbourhood name (kept for back-compat with search)"
+    },
+    "region": {
+      "type": "string"
+    },
+    "district": {
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string"
+    },
+    "area_label": {
+      "type": "string",
+      "description": "Neighbourhood-Region, e.g. Lamashegu-Northern"
+    },
+    "bio": {
+      "type": "string"
+    },
+    "learning_image": {
+      "type": "string"
+    },
+    "click_count": {
+      "type": "number"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only inside chat"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "notify_channel": {
+      "type": "string",
+      "enum": [
+        "email",
+        "sms"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "consent_accepted": {
+      "type": "boolean"
+    },
+    "subscription_status": {
+      "type": "string",
+      "enum": [
+        "trial",
+        "active",
+        "expired"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ]
+    },
+    "trial_ends_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "subscription_ends_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended",
+        "banned"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "public_id",
+    "major_subject",
+    "contact_email",
+    "contact_phone"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "active"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
+=== User.jsonc ===
+{
+  "properties": {
+    "role": {
+      "type": "string",
+      "description": "The role of the user in the app",
+      "enum": [
+        "admin",
+        "user"
+      ]
+    },
+    "phone": {
+      "type": "string",
+      "description": "Mobile number captured at signup for contact and SMS updates"
+    },
+    "account_type": {
+      "type": "string",
+      "description": "Account role chosen at sign-up: tutor, family or school",
+      "enum": [
+        "tutor",
+        "family",
+        "school"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Real name, shown only inside private chat and to the user themselves"
+    }
+  },
+  "required": [
+    "role"
+  ],
+  "name": "User",
+  "type": "object"
+}
+
+
+===== 20261220163328_create_tables.sql =====
+-- =====================================================================
+-- Tutorgate: Base44 entities -> Supabase
+-- KEEPS: public.locations, public.plan_prices (never dropped here)
+-- DROPS: the old empty tables listed in section 1
+-- NOT INCLUDED YET: curriculum_nodes (its Base44 file was a copy of Conversation)
+-- =====================================================================
+
+-- ---------- 1. Remove old empty tables ----------
+drop table if exists public.attempt_answers cascade;
+drop table if exists public.attempt_questions cascade;
+drop table if exists public.audit_log cascade;
+drop table if exists public.consents cascade;
+drop table if exists public.conversations cascade;
+drop table if exists public.exam_attempts cascade;
+drop table if exists public.exam_packages cascade;
+drop table if exists public.messages cascade;
+drop table if exists public.payments cascade;
+drop table if exists public.profiles cascade;
+drop table if exists public.question_keys cascade;
+drop table if exists public.questions cascade;
+drop table if exists public.temporary_contacts cascade;
+
+-- Old signup triggers (from the previous design) would break new signups
+do $$
+declare t record;
+begin
+  for t in
+    select tg.tgname
+    from pg_trigger tg
+    join pg_proc p on p.oid = tg.tgfoid
+    join pg_namespace n on n.oid = p.pronamespace
+    where tg.tgrelid = 'auth.users'::regclass
+      and not tg.tgisinternal
+      and n.nspname = 'public'
+  loop
+    execute format('drop trigger %I on auth.users', t.tgname);
+  end loop;
+end $$;
+
+-- ---------- 2. Helpers ----------
+-- Admin = app_metadata.role = 'admin' (users cannot edit app_metadata)
+create or replace function public.is_admin()
+returns boolean language sql stable as $$
+  select coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin';
+$$;
+
+create or replace function public.set_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at = now();
+  return new;
+end $$;
+
+-- ---------- 3. profiles (Base44 "User") ----------
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  email text,
+  phone text,
+  display_name text,
+  account_type text check (account_type in ('tutor','family','school'))
+);
+alter table public.profiles enable row level security;
+create policy "profiles read own" on public.profiles
+  for select to authenticated using (id = auth.uid() or public.is_admin());
+create policy "profiles insert own" on public.profiles
+  for insert to authenticated with check (id = auth.uid());
+create policy "profiles update own" on public.profiles
+  for update to authenticated
+  using (id = auth.uid() or public.is_admin())
+  with check (id = auth.uid() or public.is_admin());
+create trigger profiles_updated before update on public.profiles
+  for each row execute function public.set_updated_at();
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare acct text := new.raw_user_meta_data ->> 'account_type';
+begin
+  insert into public.profiles (id, email, phone, display_name, account_type)
+  values (
+    new.id, new.email,
+    coalesce(new.phone, new.raw_user_meta_data ->> 'phone'),
+    new.raw_user_meta_data ->> 'display_name',
+    case when acct in ('tutor','family','school') then acct end
+  )
+  on conflict (id) do nothing;
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- ---------- 4. tutor_profiles ----------
+create table public.tutor_profiles (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by_id uuid default auth.uid() references auth.users(id) on delete set null,
+  public_id text not null unique,
+  track text check (track in ('professional','non_professional')),
+  major_subject text not null,
+  major_subject_name text,
+  minor_subject text,
+  minor_subject_name text,
+  subject_offers jsonb not null default '[]',
+  levels text[] not null default '{}',
+  last_school text,
+  current_school text,
+  education_programme text,
+  licence_number text,
+  school_document_reference text,
+  referees jsonb not null default '[]',
+  ntc_document text,
+  appointment_letter_document text,
+  promotion_letter_document text,
+  student_id_document text,
+  school_certificate_document text,
+  school_reference_document text,
+  verification_status text not null default 'pending'
+    check (verification_status in ('pending','stage1_verified','fully_verified','rejected','expired','suspended')),
+  verified_at timestamptz,
+  verified_by_id uuid,
+  verification_note text,
+  years_experience numeric,
+  rate_per_hour numeric,
+  salary_min numeric,
+  salary_max numeric,
+  salary_unit text check (salary_unit in ('per_month','per_week','per_session')),
+  session_minutes integer,
+  days_per_week integer,
+  available_days text[] not null default '{}',
+  area text,
+  region text,
+  district text,
+  neighbourhood text,
+  area_label text,
+  bio text,
+  learning_image text,
+  click_count integer not null default 0,
+  display_name text,
+  contact_phone text not null,
+  contact_email text not null,
+  notify_channel text check (notify_channel in ('email','sms')),
+  consent_accepted boolean not null default false,
+  subscription_status text not null default 'trial' check (subscription_status in ('trial','active','expired')),
+  trial_ends_date date,
+  subscription_ends_date date,
+  status text not null default 'active' check (status in ('active','suspended','banned'))
+);
+alter table public.tutor_profiles enable row level security;
+
+-- Private table: only the owner and admins read it (phones, emails, documents live here).
+create policy "tutor read own" on public.tutor_profiles
+  for select to authenticated using (created_by_id = auth.uid() or public.is_admin());
+create policy "tutor insert own" on public.tutor_profiles
+  for insert to authenticated with check (created_by_id = auth.uid());
+create policy "tutor update own" on public.tutor_profiles
+  for update to authenticated
+  using (created_by_id = auth.uid() or public.is_admin())
+  with check (created_by_id = auth.uid() or public.is_admin());
+create policy "tutor delete own" on public.tutor_profiles
+  for delete to authenticated using (created_by_id = auth.uid() or public.is_admin());
+
+-- Stops tutors from verifying themselves or editing status/subscription fields.
+-- Service role (Edge Functions) and admins are not restricted.
+create or replace function public.guard_tutor_profile()
+returns trigger language plpgsql as $$
+begin
+  if auth.uid() is null or public.is_admin() then return new; end if;
+  if tg_op = 'INSERT' then
+    new.verification_status := 'pending';
+    new.verified_at := null;
+    new.verified_by_id := null;
+    new.verification_note := null;
+    new.status := 'active';
+    new.subscription_status := 'trial';
+    new.subscription_ends_date := null;
+    new.click_count := 0;
+  else
+    new.verification_status := old.verification_status;
+    new.verified_at := old.verified_at;
+    new.verified_by_id := old.verified_by_id;
+    new.verification_note := old.verification_note;
+    new.status := old.status;
+    new.subscription_status := old.subscription_status;
+    new.subscription_ends_date := old.subscription_ends_date;
+    new.trial_ends_date := old.trial_ends_date;
+    new.click_count := old.click_count;
+    new.public_id := old.public_id;
+    new.created_by_id := old.created_by_id;
+  end if;
+  return new;
+end $$;
+create trigger tutor_guard before insert or update on public.tutor_profiles
+  for each row execute function public.guard_tutor_profile();
+create trigger tutor_updated before update on public.tutor_profiles
+  for each row execute function public.set_updated_at();
+
+-- Public search view: active tutors, safe columns only (no phone, email, real name, documents)
+create view public.tutor_public as
+select id, public_id, track, major_subject, major_subject_name, minor_subject,
+       minor_subject_name, subject_offers, levels, education_programme,
+       verification_status, years_experience, rate_per_hour, salary_min, salary_max,
+       salary_unit, session_minutes, days_per_week, available_days, area, region,
+       district, neighbourhood, area_label, bio, learning_image, click_count,
+       subscription_status, status, created_at
+from public.tutor_profiles
+where status = 'active';
+grant select on public.tutor_public to anon, authenticated;
+
+-- ---------- 5. family_profiles ----------
+create table public.family_profiles (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by_id uuid default auth.uid() references auth.users(id) on delete set null,
+  public_id text not null unique,
+  owner_user_id uuid references auth.users(id) on delete cascade default auth.uid(),
+  display_name text,
+  wards jsonb not null default '[]',
+  budget_min numeric,
+  budget_max numeric,
+  budget_unit text check (budget_unit in ('per_month','per_week','per_session')),
+  region text,
+  district text,
+  neighbourhood text,
+  area_label text,
+  contact_phone text not null,
+  contact_email text not null,
+  consent_accepted boolean not null default false,
+  status text not null default 'active' check (status in ('active','suspended'))
+);
+alter table public.family_profiles enable row level security;
+create policy "family read own" on public.family_profiles
+  for select to authenticated using (created_by_id = auth.uid() or public.is_admin());
+create policy "family insert own" on public.family_profiles
+  for insert to authenticated with check (created_by_id = auth.uid());
+create policy "family update own" on public.family_profiles
+  for update to authenticated
+  using (created_by_id = auth.uid() or public.is_admin())
+  with check (created_by_id = auth.uid() or public.is_admin());
+create policy "family delete own" on public.family_profiles
+  for delete to authenticated using (created_by_id = auth.uid() or public.is_admin());
+
+create or replace function public.guard_profile_status()
+returns trigger language plpgsql as $$
+begin
+  if auth.uid() is null or public.is_admin() then return new; end if;
+  if tg_op = 'INSERT' then
+    new.status := 'active';
+  else
+    new.status := old.status;
+    new.public_id := old.public_id;
+    new.created_by_id := old.created_by_id;
+  end if;
+  return new;
+end $$;
+create trigger family_guard before insert or update on public.family_profiles
+  for each row execute function public.guard_profile_status();
+create trigger family_updated before update on public.family_profiles
+  for each row execute function public.set_updated_at();
+
+-- Public view: no ward names, phone, email or real name
+create view public.family_public as
+select id, public_id, budget_min, budget_max, budget_unit, region, district,
+       neighbourhood, area_label, status, created_at
+from public.family_profiles
+where status = 'active';
+grant select on public.family_public to authenticated;
+
+-- ---------- 6. school_profiles ----------
+create table public.school_profiles (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by_id uuid default auth.uid() references auth.users(id) on delete set null,
+  public_id text not null unique,
+  owner_user_id uuid references auth.users(id) on delete cascade default auth.uid(),
+  school_name text not null,
+  school_type text check (school_type in ('basic','jhs','shs','technical','vocational','mixed')),
+  levels_offered text[] not null default '{}',
+  programmes text[] not null default '{}',
+  region text,
+  district text,
+  neighbourhood text,
+  area_label text,
+  contact_phone text not null,
+  contact_email text not null,
+  consent_accepted boolean not null default false,
+  status text not null default 'active' check (status in ('active','suspended'))
+);
+alter table public.school_profiles enable row level security;
+create policy "school read own" on public.school_profiles
+  for select to authenticated using (created_by_id = auth.uid() or public.is_admin());
+create policy "school insert own" on public.school_profiles
+  for insert to authenticated with check (created_by_id = auth.uid());
+create policy "school update own" on public.school_profiles
+  for update to authenticated
+  using (created_by_id = auth.uid() or public.is_admin())
+  with check (created_by_id = auth.uid() or public.is_admin());
+create policy "school delete own" on public.school_profiles
+  for delete to authenticated using (created_by_id = auth.uid() or public.is_admin());
+create trigger school_guard before insert or update on public.school_profiles
+  for each row execute function public.guard_profile_status();
+create trigger school_updated before update on public.school_profiles
+  for each row execute function public.set_updated_at();
+
+create view public.school_public as
+select id, public_id, school_type, levels_offered, programmes, region, district,
+       neighbourhood, area_label, status, created_at
+from public.school_profiles
+where status = 'active';
+grant select on public.school_public to authenticated;
+
+-- ---------- 7. public_id_registry (admin / service role only) ----------
+create table public.public_id_registry (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  id_string text not null unique,
+  id_type text not null check (id_type in ('tutor','family','school')),
+  owner_user_id uuid references auth.users(id) on delete set null,
+  status text not null default 'active' check (status in ('active','retired'))
+);
+alter table public.public_id_registry enable row level security;
+create policy "registry admin" on public.public_id_registry
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- 8. conversations + messages ----------
+create table public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by_id uuid default auth.uid() references auth.users(id) on delete set null,
+  tutor_profile_id uuid not null references public.tutor_profiles(id) on delete cascade,
+  tutor_user_id uuid,
+  tutor_public_id text,
+  tutor_name text,
+  subject text,
+  hirer_type text check (hirer_type in ('parent','ward','school')),
+  hirer_name text,
+  participants uuid[] not null,
+  last_message text,
+  last_message_at timestamptz
+);
+alter table public.conversations enable row level security;
+create policy "conversations read" on public.conversations
+  for select to authenticated using (auth.uid() = any(participants) or public.is_admin());
+create policy "conversations create" on public.conversations
+  for insert to authenticated
+  with check (created_by_id = auth.uid() and auth.uid() = any(participants));
+create policy "conversations update" on public.conversations
+  for update to authenticated
+  using (auth.uid() = any(participants))
+  with check (auth.uid() = any(participants));
+create policy "conversations delete" on public.conversations
+  for delete to authenticated using (public.is_admin());
+create trigger conversations_updated before update on public.conversations
+  for each row execute function public.set_updated_at();
+
+create table public.messages (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by_id uuid default auth.uid() references auth.users(id) on delete set null,
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  sender_id uuid,
+  sender_name text,
+  body text not null,
+  participants uuid[] not null default '{}'
+);
+create index messages_conversation_idx on public.messages (conversation_id, created_at);
+alter table public.messages enable row level security;
+create policy "messages read" on public.messages
+  for select to authenticated using (auth.uid() = any(participants) or public.is_admin());
+-- A message may only be added to a conversation the sender belongs to
+create policy "messages create" on public.messages
+  for insert to authenticated
+  with check (
+    created_by_id = auth.uid()
+    and exists (
+      select 1 from public.conversations c
+      where c.id = messages.conversation_id
+        and auth.uid() = any(c.participants)
+        and messages.participants <@ c.participants
+    )
+  );
+create policy "messages update own" on public.messages
+  for update to authenticated
+  using (created_by_id = auth.uid()) with check (created_by_id = auth.uid());
+create policy "messages delete admin" on public.messages
+  for delete to authenticated using (public.is_admin());
+create trigger messages_updated before update on public.messages
+  for each row execute function public.set_updated_at();
+
+-- ---------- 9. Exams ----------
+create table public.exam_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by_id uuid default auth.uid() references auth.users(id) on delete set null,
+  owner_user_id uuid references auth.users(id) on delete cascade default auth.uid(),
+  ward_name text,
+  guardian_name text,
+  guardian_phone text not null,
+  guardian_email text not null,
+  level text not null,
+  exam_type text not null check (exam_type in ('midterm','end-of-term','bece-mock','wassce-mock')),
+  subjects text[] not null,
+  price numeric,
+  status text not null default 'pending' check (status in ('pending','active','expired')),
+  consent_accepted boolean not null default false,
+  consent_at timestamptz,
+  reference text unique,
+  expires_date date
+);
+alter table public.exam_subscriptions enable row level security;
+create policy "subs read own" on public.exam_subscriptions
+  for select to authenticated using (owner_user_id = auth.uid() or public.is_admin());
+-- Users can only create PENDING subscriptions. Activation happens after Paystack verification (service role).
+create policy "subs create own pending" on public.exam_subscriptions
+  for insert to authenticated
+  with check (owner_user_id = auth.uid() and status = 'pending');
+create policy "subs admin write" on public.exam_subscriptions
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "subs admin delete" on public.exam_subscriptions
+  for delete to authenticated using (public.is_admin());
+create trigger subs_updated before update on public.exam_subscriptions
+  for each row execute function public.set_updated_at();
+
+create table public.exam_bookings (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by_id uuid default auth.uid() references auth.users(id) on delete set null,
+  owner_user_id uuid references auth.users(id) on delete cascade default auth.uid(),
+  subscription_id uuid references public.exam_subscriptions(id) on delete cascade,
+  ward_name text not null,
+  level text,
+  subject text not null,
+  subject_name text,
+  exam_type text check (exam_type in ('midterm','end-of-term','bece-mock','wassce-mock')),
+  difficulty text check (difficulty in ('medium','standard','higher')),
+  scheduled_at timestamptz not null,
+  duration_minutes integer not null,
+  guardian_email text,
+  guardian_phone text,
+  status text not null default 'scheduled'
+    check (status in ('scheduled','started','completed','cancelled','missed')),
+  paper_id uuid,
+  reminder_sent boolean not null default false
+);
+alter table public.exam_bookings enable row level security;
+create policy "bookings read" on public.exam_bookings
+  for select to authenticated using (created_by_id = auth.uid() or public.is_admin());
+create policy "bookings create" on public.exam_bookings
+  for insert to authenticated with check (created_by_id = auth.uid());
+create policy "bookings update" on public.exam_bookings
+  for update to authenticated
+  using (created_by_id = auth.uid() or public.is_admin())
+  with check (created_by_id = auth.uid() or public.is_admin());
+create policy "bookings delete" on public.exam_bookings
+  for delete to authenticated using (created_by_id = auth.uid() or public.is_admin());
+create trigger bookings_updated before update on public.exam_bookings
+  for each row execute function public.set_updated_at();
+
+create table public.exam_papers (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  subscription_id uuid not null references public.exam_subscriptions(id) on delete cascade,
+  booking_id uuid references public.exam_bookings(id) on delete set null,
+  ward_user_id uuid references auth.users(id) on delete cascade,
+  ward_name text,
+  level text,
+  subject text not null,
+  subject_name text,
+  exam_type text check (exam_type in ('midterm','end-of-term','bece-mock','wassce-mock')),
+  status text not null default 'ready' check (status in ('ready','submitted')),
+  total_questions integer,
+  duration_minutes integer,
+  opens_at timestamptz,
+  submitted_at timestamptz,
+  answers integer[],
+  results boolean[],
+  correct_count integer,
+  score numeric,
+  grade text,
+  indicator_codes text[]
+);
+alter table public.exam_papers enable row level security;
+-- Students read their own papers. Creating/grading is done by Edge Functions (service role) or admins.
+create policy "papers read own" on public.exam_papers
+  for select to authenticated using (ward_user_id = auth.uid() or public.is_admin());
+create policy "papers admin write" on public.exam_papers
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create trigger papers_updated before update on public.exam_papers
+  for each row execute function public.set_updated_at();
+
+create table public.exam_questions (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  paper_id uuid not null references public.exam_papers(id) on delete cascade,
+  ward_user_id uuid references auth.users(id) on delete cascade,
+  question_order integer,  -- Base44 field was named "order"
+  prompt text not null,
+  options text[],
+  indicator_code text
+);
+create index exam_questions_paper_idx on public.exam_questions (paper_id, question_order);
+alter table public.exam_questions enable row level security;
+create policy "questions read own" on public.exam_questions
+  for select to authenticated using (ward_user_id = auth.uid() or public.is_admin());
+create policy "questions admin write" on public.exam_questions
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+create table public.exam_answer_keys (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  paper_id uuid not null references public.exam_papers(id) on delete cascade,
+  ward_user_id uuid,
+  answers integer[]
+);
+alter table public.exam_answer_keys enable row level security;
+create policy "answer keys admin" on public.exam_answer_keys
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- 10. Reference data ----------
+create table public.ges_subject_masters (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  subject_slug text not null unique,
+  subject_name text not null,
+  level_bands text[] not null default '{}',
+  levels text[] not null default '{}',
+  curricula text[] not null default '{}',
+  is_core boolean not null default false,
+  exam_types_offered text[] not null default '{}',
+  notes text,
+  status text not null default 'active' check (status in ('active','retired'))
+);
+alter table public.ges_subject_masters enable row level security;
+create policy "subjects read" on public.ges_subject_masters
+  for select to anon, authenticated using (true);
+create policy "subjects admin write" on public.ges_subject_masters
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+create table public.neighbourhoods (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  region text not null,
+  district text not null,
+  name text not null,
+  slug text unique
+);
+alter table public.neighbourhoods enable row level security;
+create policy "neighbourhoods read" on public.neighbourhoods
+  for select to anon, authenticated using (true);
+create policy "neighbourhoods admin write" on public.neighbourhoods
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+create table public.resources (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  title text not null,
+  kind text not null check (kind in ('nacca','curriculum','avenue')),
+  level_band text check (level_band in ('primary','jhs','shs')),
+  levels text[] not null default '{}',
+  subject text,
+  subject_name text,
+  term integer,
+  summary text not null,
+  body text,
+  key_points text[] not null default '{}',
+  indicator_codes text[] not null default '{}',
+  image_url text,
+  source_name text,
+  source_url text,
+  tags text[] not null default '{}',
+  published boolean not null default true,
+  download_count integer not null default 0
+);
+alter table public.resources enable row level security;
+create policy "resources read published" on public.resources
+  for select to anon, authenticated using (published = true or public.is_admin());
+create policy "resources admin write" on public.resources
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+create trigger resources_updated before update on public.resources
+  for each row execute function public.set_updated_at();
+
+create table public.term_exam_sessions (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  academic_year text not null,
+  term integer not null,
+  exam_type text not null check (exam_type in ('midterm','end-of-term')),
+  opens_date date not null,
+  closes_date date not null,
+  note text,
+  published boolean not null default true
+);
+alter table public.term_exam_sessions enable row level security;
+create policy "sessions read published" on public.term_exam_sessions
+  for select to anon, authenticated using (published = true or public.is_admin());
+create policy "sessions admin write" on public.term_exam_sessions
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- 11. OTP codes (service role / admin only, never readable by users) ----------
+create table public.otp_codes (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  phone text not null,
+  code text not null,
+  expires_at timestamptz not null,
+  consumed boolean not null default false,
+  attempts integer not null default 0
+);
+create index otp_codes_phone_idx on public.otp_codes (phone, created_at desc);
+alter table public.otp_codes enable row level security;
+create policy "otp admin" on public.otp_codes
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- 12. Existing tables you are keeping: make them public read-only ----------
+alter table public.locations enable row level security;
+drop policy if exists "locations read" on public.locations;
+create policy "locations read" on public.locations
+  for select to anon, authenticated using (true);
+
+alter table public.plan_prices enable row level security;
+drop policy if exists "plan_prices read" on public.plan_prices;
+create policy "plan_prices read" on public.plan_prices
+  for select to anon, authenticated using (true);
+
+grant select on public.locations, public.plan_prices to anon, authenticated;
+
+-- ---------- 13. Refresh the API cache ----------
+notify pgrst, 'reload schema';
+
+
