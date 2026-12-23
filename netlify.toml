@@ -1,0 +1,17 @@
+[build]
+  command = "cd tutorgate-stack && npm install --legacy-peer-deps && npm run build"
+  publish = "tutorgate-stack/dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://ward-exam-edge.base44.app/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
