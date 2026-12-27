@@ -1,0 +1,108 @@
+{
+  "name": "QuestionBankItem",
+  "type": "object",
+  "properties": {
+    "level": {
+      "type": "string",
+      "description": "Basic 4 to Basic 9, or SHS 1 to SHS 3"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Subject slug, e.g. mathematics"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "curriculum_node_id": {
+      "type": "string",
+      "description": "The curriculum indicator this question tests"
+    },
+    "indicator_code": {
+      "type": "string"
+    },
+    "indicator": {
+      "type": "string"
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "correct_index": {
+      "type": "number",
+      "description": "Position of the correct option, starting at 0"
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": [
+        "medium",
+        "standard",
+        "higher"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "standard"
+    },
+    "review_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "pending",
+      "description": "Only approved questions may be used in a test"
+    },
+    "reviewed_by_id": {
+      "type": "string"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "level",
+    "subject",
+    "prompt",
+    "options",
+    "correct_index"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

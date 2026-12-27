@@ -1,0 +1,151 @@
+{
+  "name": "CurriculumNode",
+  "type": "object",
+  "properties": {
+    "curriculum_name": {
+      "type": "string",
+      "description": "Official curriculum the node comes from, e.g. Standards-Based Curriculum (SBC) 2019"
+    },
+    "curriculum_version": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string",
+      "description": "Basic 1 to Basic 9, or SHS 1 to SHS 3"
+    },
+    "level_band": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "jhs",
+        "shs"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "description": "Subject slug, e.g. mathematics"
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "term": {
+      "type": "number",
+      "description": "1, 2 or 3"
+    },
+    "strand": {
+      "type": "string"
+    },
+    "sub_strand": {
+      "type": "string"
+    },
+    "content_standard": {
+      "type": "string"
+    },
+    "indicator_code": {
+      "type": "string",
+      "description": "Official code as printed, e.g. B4.1.1.1.1"
+    },
+    "indicator": {
+      "type": "string",
+      "description": "Official learning indicator wording"
+    },
+    "plain_summary": {
+      "type": "string",
+      "description": "Plain-language version for parents and wards"
+    },
+    "cognitive_level": {
+      "type": "string",
+      "enum": [
+        "recall",
+        "understanding",
+        "application",
+        "reasoning"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    "suggested_weeks": {
+      "type": "number"
+    },
+    "term_source": {
+      "type": "string",
+      "enum": [
+        "official",
+        "proposed"
+      ],
+      "enumColors": [
+        "green",
+        "yellow"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "published"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ]
+    },
+    "question_count": {
+      "type": "number"
+    },
+    "source_document": {
+      "type": "string"
+    },
+    "source_url": {
+      "type": "string"
+    },
+    "source_date": {
+      "type": "string"
+    },
+    "review_note": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "level",
+    "subject",
+    "indicator"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "published"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
